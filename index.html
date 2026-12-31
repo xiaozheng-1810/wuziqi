@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>五子棋 · Gomoku</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-1:#1a1225;--bg-2:#2d1f3d;--bg-3:#1a2744;
+  --card:rgba(255,255,255,0.06);--card-border:rgba(255,255,255,0.1);
+  --accent:#f5a524;--accent-2:#5bb8ff;--accent-3:#f5576c;
+  --text:#e8e0f0;--text-dim:#8a7d9e;
+  --wood-1:#e8c97a;--wood-2:#d4a843;--wood-3:#b8892f;
+}
+html,body{width:100%;height:100%}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  color:var(--text);overflow:hidden;user-select:none;
+  background:radial-gradient(ellipse at 20% 0%,#3d2a5c 0%,transparent 50%),
+             radial-gradient(ellipse at 80% 100%,#1a3a5c 0%,transparent 50%),
+             linear-gradient(135deg,var(--bg-1),var(--bg-2) 50%,var(--bg-3));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+
+/* 浮动装饰粒子 */
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;opacity:0.3;animation:floatUp linear infinite}
+@keyframes floatUp{
+  0%{transform:translateY(100vh) scale(0.5);opacity:0}
+  10%{opacity:0.4}
+  90%{opacity:0.4}
+  100%{transform:translateY(-10vh) scale(1);opacity:0}
+}
+
+.main{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:100%;max-width:1200px}
+
+/* ====== 大厅 ====== */
+#lobby{
+  width:100%;max-width:560px;padding:40px 32px;
+  background:rgba(255,255,255,0.04);border:1px solid var(--card-border);
+  border-radius:24px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:0 20px 60px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.1);
+  animation:fadeUp .6s ease-out;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.lobby-title{
+  text-align:center;font-size:32px;font-weight:800;letter-spacing:6px;margin-bottom:6px;
+  background:linear-gradient(90deg,#f5a524,#f5576c,#5bb8ff);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.lobby-sub{text-align:center;font-size:13px;color:var(--text-dim);letter-spacing:3px;margin-bottom:30px}
+
+.section-label{font-size:11px;color:var(--text-dim);letter-spacing:3px;margin-bottom:12px;text-transform:uppercase}
+
+/* 模式选择卡片 */
+.mode-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px}
+.mode-card{
+  padding:18px 12px;border-radius:16px;text-align:center;cursor:pointer;
+  background:rgba(255,255,255,0.04);border:2px solid transparent;
+  transition:all .25s;position:relative;overflow:hidden;
+}
+.mode-card:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.15)}
+.mode-card.active{border-color:var(--accent);background:rgba(245,165,36,0.1);box-shadow:0 0 20px rgba(245,165,36,0.2)}
+.mode-card .icon{font-size:32px;display:block;margin-bottom:6px}
+.mode-card .label{font-size:13px;font-weight:700;letter-spacing:1px}
+
+/* 难度选择 */
+.diff-row{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.diff-btn{
+  flex:1;min-width:60px;padding:10px 8px;border-radius:10px;border:2px solid var(--card-border);
+  background:rgba(255,255,255,0.04);color:var(--text-dim);font-size:12px;font-weight:600;
+  cursor:pointer;letter-spacing:1px;transition:all .2s;
+}
+.diff-btn:hover{border-color:rgba(255,255,255,0.2);color:var(--text)}
+.diff-btn.active{border-color:var(--accent-2);background:rgba(91,184,255,0.12);color:var(--accent-2)}
+.diff-btn .hint{display:block;font-size:10px;color:var(--text-dim);font-weight:400;margin-top:2px;letter-spacing:0}
+
+/* 联机区域 */
+.online-area{
+  background:rgba(245,87,108,0.06);border:1px dashed rgba(245,87,108,0.3);
+  border-radius:16px;padding:16px;margin-bottom:20px;display:none;
+}
+.online-area.show{display:block;animation:fadeUp .3s ease-out}
+.online-status-line{font-size:12px;padding:6px 10px;border-radius:8px;margin-bottom:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:var(--text-dim)}
+.online-status-line.ok{color:#7bd88f;border-color:rgba(123,216,143,.3)}
+.online-status-line.err{color:#ff8a8a;border-color:rgba(255,138,138,.3)}
+.online-input-row{display:flex;gap:8px;margin-bottom:10px}
+.online-input{
+  flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--card-border);
+  background:rgba(0,0,0,0.3);color:var(--text);font-size:13px;outline:none;
+}
+.online-input:focus{border-color:var(--accent-3)}
+.online-input::placeholder{color:var(--text-dim)}
+.online-btn{
+  padding:10px 16px;border-radius:10px;border:none;font-size:12px;font-weight:700;
+  cursor:pointer;letter-spacing:1px;transition:all .2s;color:#fff;
+}
+.btn-create{background:linear-gradient(135deg,#f5a524,#f5576c)}
+.btn-create:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(245,87,108,0.3)}
+.btn-join{background:linear-gradient(135deg,#5bb8ff,#7c5cff)}
+.btn-join:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(91,184,255,0.3)}
+.room-code{
+  font-size:18px;font-weight:800;letter-spacing:6px;color:var(--accent);
+  text-align:center;padding:12px;background:rgba(0,0,0,0.3);border-radius:10px;margin-top:8px;
+}
+
+/* 启动按钮 */
+.start-btn{
+  width:100%;padding:14px;border-radius:14px;border:none;font-size:16px;font-weight:800;
+  letter-spacing:4px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#f5a524,#f5576c,#5bb8ff);
+  background-size:200% 200%;animation:gradShift 4s ease infinite;
+  box-shadow:0 6px 20px rgba(245,87,108,0.3);transition:all .25s;
+}
+.start-btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(245,87,108,0.4)}
+@keyframes gradShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+/* ====== 游戏区 ====== */
+#game{display:none;width:100%;max-width:1100px}
+#game.show{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:20px;padding:20px 10px}
+@media(max-width:860px){#game.show{flex-direction:column!important}}
+
+/* 侧栏 */
+.sidebar{display:flex;flex-direction:column;gap:12px;min-width:220px;max-width:240px}
+@media(max-width:860px){.sidebar{width:100%;max-width:100%;flex-direction:row;flex-wrap:wrap}}
+@media(max-width:860px){.sidebar>*{flex:1;min-width:140px}}
+
+.panel{
+  background:var(--card);border:1px solid var(--card-border);border-radius:16px;
+  padding:14px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 8px 24px rgba(0,0,0,0.2),inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.panel-title{font-size:10px;color:var(--text-dim);letter-spacing:3px;margin-bottom:10px;text-transform:uppercase;font-weight:600}
+
+/* 状态 */
+.status-chip{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700}
+.chip-dot{width:24px;height:24px;border-radius:50%;border:3px solid rgba(255,255,255,0.2);box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+.chip-dot.black{background:radial-gradient(circle at 30% 30%,#666,#111 70%)}
+.chip-dot.white{background:radial-gradient(circle at 30% 30%,#fff,#aaa 70%)}
+.chip-dot.think{background:radial-gradient(circle at 30% 30%,#ffd56b,#ff9e3d 70%);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.meta-row{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-top:8px;letter-spacing:1px}
+
+/* 计分 */
+.score-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin-bottom:6px}
+.score-row .val{font-size:20px;font-weight:800;color:var(--accent);transition:all .3s}
+.score-row .val.pop{transform:scale(1.5);color:#ff6b9d}
+.score-reset{margin-top:8px;width:100%;border:1px dashed var(--card-border);background:transparent;color:var(--text-dim);border-radius:8px;padding:6px;font-size:11px;cursor:pointer;letter-spacing:2px;font-weight:600;transition:all .2s}
+.score-reset:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+
+/* 按钮组 */
+.game-buttons{display:flex;flex-direction:column;gap:8px}
+.btn{border:none;border-radius:10px;padding:10px 0;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:2px;transition:all .2s}
+.btn-new{background:linear-gradient(135deg,#f5a524,#ffb347);color:#1a1225;box-shadow:0 4px 12px rgba(245,165,36,0.3)}
+.btn-new:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(245,165,36,0.4)}
+.btn-undo{background:transparent;border:1px dashed var(--card-border);color:var(--accent-2)}
+.btn-undo:hover:not(:disabled){background:rgba(91,184,255,0.1)}
+.btn-undo:disabled{opacity:0.3;cursor:default}
+.btn-back{background:rgba(255,255,255,0.04);color:var(--text-dim);border:1px solid var(--card-border);font-size:11px;padding:8px 0}
+.btn-back:hover{background:rgba(255,255,255,0.08)}
+
+/* 联机状态 */
+.online-status{font-size:12px;color:var(--accent-3);font-weight:600;text-align:center;padding:6px}
+.online-status .online-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5576c;margin-right:6px;animation:pulse 1.5s infinite}
+
+/* ====== 棋盘 ====== */
+.board-wrap{position:relative;border-radius:20px;padding:14px;
+  background:linear-gradient(145deg,#d4a843,#b8892f 60%,#8b6914);
+  border:3px solid #6b4f10;
+  box-shadow:0 16px 48px rgba(0,0,0,0.5),0 0 0 4px rgba(255,255,255,0.05),0 0 0 6px #6b4f10;
+}
+canvas{display:block;border-radius:8px;cursor:crosshair;background:#e8c97a;touch-action:none}
+
+/* 胜利遮罩 */
+.overlay{position:absolute;inset:14px;border-radius:8px;background:rgba(20,15,30,0.85);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  opacity:0;pointer-events:none;transition:opacity .4s;backdrop-filter:blur(10px)}
+.overlay.show{opacity:1;pointer-events:auto}
+.overlay-text{font-size:26px;font-weight:800;letter-spacing:4px;
+  background:linear-gradient(90deg,#f5a524,#f5576c,#5bb8ff);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:winBounce 1.5s ease-in-out infinite}
+@keyframes winBounce{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(1.08) rotate(1deg)}}
+.overlay-sub{font-size:12px;color:var(--text-dim);letter-spacing:2px}
+.overlay-btn{padding:10px 24px;border-radius:10px;border:none;font-size:14px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,#f5a524,#f5576c);letter-spacing:3px}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);
+  background:rgba(30,20,50,0.95);color:var(--text);padding:10px 22px;border-radius:30px;
+  font-size:13px;font-weight:700;letter-spacing:1px;border:1px solid var(--card-border);
+  box-shadow:0 8px 24px rgba(0,0,0,0.4);opacity:0;pointer-events:none;transition:all .35s;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 着法列表 */
+.move-list{max-height:140px;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;padding-right:4px}
+.move-list::-webkit-scrollbar{width:4px}
+.move-list::-webkit-scrollbar-thumb{background:rgba(245,165,36,0.3);border-radius:4px}
+.move-item{font-size:11px;font-weight:600;color:var(--text);background:rgba(255,255,255,0.04);border-radius:6px;padding:3px 5px;cursor:pointer;text-align:center;transition:all .15s;border:1px solid transparent}
+.move-item:hover{background:rgba(245,165,36,0.15);border-color:rgba(245,165,36,0.3)}
+.move-list-empty{font-size:11px;color:var(--text-dim);padding:6px;grid-column:1/-1;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="main">
+
+  <!-- ====== 大厅 ====== -->
+  <div id="lobby">
+    <div class="lobby-title">五 子 棋</div>
+    <div class="lobby-sub">G O M O K U · 落 子 无 悔</div>
+
+    <div class="section-label">选择模式</div>
+    <div class="mode-cards" id="modeCards">
+      <div class="mode-card active" data-mode="ai"><span class="icon">🤖</span><span class="label">人机对战</span></div>
+      <div class="mode-card" data-mode="pvp"><span class="icon">👫</span><span class="label">本地双人对战</span></div>
+      <div class="mode-card" data-mode="online"><span class="icon">🌐</span><span class="label">局域网联机</span></div>
+    </div>
+
+    <div id="diffArea">
+      <div class="section-label">AI 难度</div>
+      <div class="diff-row" id="diffRow">
+        <button class="diff-btn" data-diff="noob"><span>新手</span><span class="hint">随机落子</span></button>
+        <button class="diff-btn" data-diff="easy"><span>简单</span><span class="hint">基本攻防</span></button>
+        <button class="diff-btn active" data-diff="mid"><span>中等</span><span class="hint">稳健棋风</span></button>
+        <button class="diff-btn" data-diff="hard"><span>困难</span><span class="hint">深度搜索</span></button>
+      </div>
+    </div>
+
+    <div class="online-area" id="onlineArea">
+      <div class="section-label">联机设置</div>
+      <div id="onlineStatus" class="online-status-line">🔌 未连接</div>
+      <div class="online-input-row">
+        <input class="online-input" id="serverAddr" placeholder="服务器地址 如 192.168.1.100" value="">
+        <input class="online-input" id="serverPort" placeholder="端口" value="8888" style="max-width:80px">
+      </div>
+      <div class="online-input-row">
+        <button class="online-btn btn-create" id="btnCreate">🏠 创建房间</button>
+        <button class="online-btn btn-join" id="btnJoin">🚪 加入房间</button>
+      </div>
+      <div id="roomDisplay" style="display:none">
+        <div class="section-label">房间代码（告诉对方）</div>
+        <div class="room-code" id="roomCode"></div>
+      </div>
+      <div id="joinCodeInput" style="display:none">
+        <div class="section-label" style="color:#5bb8ff">👇 输入房间代码后点「加入」（或按回车）</div>
+        <div class="online-input-row">
+          <input class="online-input" id="joinCode" placeholder="4 位房间代码，问主机要" maxlength="4">
+          <button class="online-btn btn-join" id="btnConfirmJoin" style="max-width:88px">加入</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="start-btn" id="btnStart">开 始 对 局</button>
+  </div>
+
+  <!-- ====== 游戏区 ====== -->
+  <div id="game">
+    <div class="sidebar">
+      <div class="panel">
+        <div class="panel-title">★ 对局状态</div>
+        <div class="status-chip"><div class="chip-dot black" id="chipDot"></div><span id="statusText">黑棋落子</span></div>
+        <div class="meta-row"><span id="moveInfo">第 1 手</span><span id="timeInfo">⏱ 00:00</span></div>
+      </div>
+
+      <div class="panel" id="onlineStatusPanel" style="display:none">
+        <div class="online-status"><span class="online-dot"></span>联机对战中</div>
+        <div class="meta-row"><span>房间: <span id="roomCode2"></span></span><span id="connStatus">已连接</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">★ 比分</div>
+        <div class="score-row"><span>● 黑棋</span><span class="val" id="scoreBlack">0</span></div>
+        <div class="score-row" style="margin-top:4px"><span>○ 白棋</span><span class="val" id="scoreWhite">0</span></div>
+        <button class="score-reset" id="btnResetScore">↺ 重置比分</button>
+      </div>
+
+      <div class="panel game-buttons">
+        <button class="btn btn-new" id="btnNew">✨ 新 局</button>
+        <button class="btn btn-undo" id="btnUndo" disabled>↩ 悔 棋</button>
+        <button class="btn btn-back" id="btnBack">← 返回大厅</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">★ 着法记录</div>
+        <div class="move-list" id="moveList"><div class="move-list-empty">暂无着法</div></div>
+      </div>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="board"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-text" id="overlayText">黑棋获胜</div>
+        <div class="overlay-sub" id="overlaySub">点击继续</div>
+        <button class="overlay-btn" id="overlayBtn">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============ 粒子背景 ============ */
+(function(){
+  const pc = document.getElementById('particles');
+  const colors = ['#f5a524','#f5576c','#5bb8ff','#ffd56b','#7c5cff'];
+  for(let i=0;i<30;i++){
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const s = 3 + Math.random()*6;
+    p.style.width = s+'px';
+    p.style.height = s+'px';
+    p.style.left = Math.random()*100+'%';
+    p.style.background = colors[Math.floor(Math.random()*colors.length)];
+    p.style.animationDuration = (8+Math.random()*12)+'s';
+    p.style.animationDelay = (-Math.random()*12)+'s';
+    pc.appendChild(p);
+  }
+})();
+
+/* ============ 常量 ============ */
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const N = 15;
+const CELL = 38, PAD = 19;
+const W = PAD + (N-1)*CELL + PAD; // 595
+canvas.width = W; canvas.height = W;
+const LETTERS = 'ABCDEFGHJKLMNOP';
+
+/* ============ AI 棋型评分权重 ============ */
+const WIN=10000000, OPEN_FOUR=1000000, FOUR=100000,
+      OPEN_THREE=50000, THREE=10000, OPEN_TWO=2000, TWO=500, ONE=50;
+
+/* ============ 游戏状态 ============ */
+let board, current, over, history, lastMove, winCells;
+let mode='ai', difficulty='mid', scores={black:0,white:0};
+let aiThinking=false, hoverCell=null;
+let timerInterval=null, startTime=0;
+let scoresMap = {};
+
+/* 联机状态 */
+let ws=null, wsMode='offline', wsRoomCode='', wsColor=0, wsOppColor=0;
+
+/* ============ 初始化棋盘 ============ */
+function resetBoard(){
+  board = new Array(N*N).fill(0);
+  current = 1; over = false; history = [];
+  lastMove = null; winCells = []; aiThinking = false; hoverCell = null;
+}
+function boardVal(r,c){ return board[r*N+c]; }
+function setBoard(r,c,v){ board[r*N+c]=v; }
+
+/* ============ 绘制 ============ */
+function draw(){
+  // 底色
+  const bg = ctx.createLinearGradient(0,0,W,W);
+  bg.addColorStop(0,'#f0d890'); bg.addColorStop(0.5,'#e8c97a'); bg.addColorStop(1,'#c8a84a');
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,W);
+
+  // 棋盘线
+  ctx.strokeStyle='#8b6914'; ctx.lineWidth=1; ctx.lineCap='round';
+  for(let i=0;i<N;i++){
+    const p = PAD+i*CELL;
+    ctx.beginPath(); ctx.moveTo(PAD,p); ctx.lineTo(PAD+(N-1)*CELL,p); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p,PAD); ctx.lineTo(p,PAD+(N-1)*CELL); ctx.stroke();
+  }
+  // 外框
+  ctx.strokeStyle='#5a3e0a'; ctx.lineWidth=2.5;
+  ctx.strokeRect(PAD-0.5,PAD-0.5,(N-1)*CELL+1,(N-1)*CELL+1);
+
+  // 星位
+  const stars=[3,7,11];
+  for(const r of stars) for(const c of stars){
+    const x=PAD+c*CELL,y=PAD+r*CELL;
+    ctx.fillStyle='#5a3e0a';
+    ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+  }
+
+  // 坐标
+  ctx.font='bold 10px Microsoft YaHei';
+  ctx.fillStyle='rgba(90,62,10,0.5)';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(let i=0;i<N;i++){
+    const p=PAD+i*CELL;
+    ctx.fillText(LETTERS[i],p,5);
+    ctx.fillText(String(i+1),p,W-5);
+  }
+
+  // 胜利高亮
+  if(winCells.length){
+    for(const{r,c} of winCells){
+      const x=PAD+c*CELL,y=PAD+r*CELL;
+      const g=ctx.createRadialGradient(x,y,0,x,y,CELL*0.55);
+      g.addColorStop(0,'rgba(245,165,36,0.55)'); g.addColorStop(1,'rgba(245,165,36,0)');
+      ctx.fillStyle=g;
+      ctx.beginPath(); ctx.arc(x,y,CELL*0.55,0,Math.PI*2); ctx.fill();
+    }
+    if(winCells.length>=2){
+      const a=winCells[0],b=winCells[winCells.length-1];
+      const x1=PAD+a.c*CELL,y1=PAD+a.r*CELL,x2=PAD+b.c*CELL,y2=PAD+b.r*CELL;
+      ctx.strokeStyle='rgba(245,87,108,0.95)'; ctx.lineWidth=4; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    }
+  }
+
+  // 棋子
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(boardVal(r,c)) drawStone(r,c,boardVal(r,c),1);
+
+  // 最后一手标记
+  if(lastMove && !winCells.length){
+    const x=PAD+lastMove.c*CELL,y=PAD+lastMove.r*CELL;
+    ctx.strokeStyle='#f5576c'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(x,y,CELL*0.28,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#f5576c'; ctx.font='bold 13px serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('♥',x,y);
+  }
+
+  // 悬停预览
+  if(hoverCell && !over && !aiThinking && boardVal(hoverCell.r,hoverCell.c)===0){
+    if(mode==='ai' || mode==='online'){
+      if(mode==='online' && current!==wsColor) return;
+      if(mode==='ai' && current!==1) return;
+    }
+    drawStone(hoverCell.r,hoverCell.c,current,0.32);
+  }
+}
+
+function drawStone(r,c,color,alpha){
+  const x=PAD+c*CELL,y=PAD+r*CELL,rad=CELL*0.43;
+  if(alpha<1) ctx.globalAlpha=alpha;
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.45)'; ctx.shadowBlur=10;
+  ctx.shadowOffsetX=2; ctx.shadowOffsetY=3;
+  const g=ctx.createRadialGradient(x-rad*0.35,y-rad*0.35,rad*0.08,x,y,rad);
+  if(color===1){ g.addColorStop(0,'#888'); g.addColorStop(0.5,'#222'); g.addColorStop(1,'#000'); }
+  else{ g.addColorStop(0,'#fff'); g.addColorStop(0.5,'#f0f0f0'); g.addColorStop(1,'#999'); }
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.arc(x,y,rad,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  if(alpha<1) ctx.globalAlpha=1;
+}
+
+/* ============ UI 更新 ============ */
+function updateUI(){
+  const dot=document.getElementById('chipDot');
+  const text=document.getElementById('statusText');
+  if(aiThinking){
+    dot.className='chip-dot think';
+    text.textContent='AI 思考中…';
+  }else if(wsMode==='online' && current!==wsColor){
+    dot.className='chip-dot '+(wsOppColor===1?'black':'white');
+    text.textContent=wsOppColor===1?'对手（黑）落子':'对手（白）落子';
+  }else if(over){
+    if(winCells.length){
+      const w=boardVal(winCells[0].r,winCells[0].c);
+      dot.className='chip-dot '+(w===1?'black':'white');
+      text.textContent=w===1?'黑棋获胜 🎉':'白棋获胜 🎉';
+    }else{
+      dot.className='chip-dot white';
+      text.textContent='平局 🤝';
+    }
+  }else{
+    dot.className='chip-dot '+(current===1?'black':'white');
+    text.textContent=current===1?'黑棋落子':'白棋落子';
+  }
+  document.getElementById('moveInfo').textContent=`第 ${history.length+1} 手`;
+  document.getElementById('scoreBlack').textContent=scores.black;
+  document.getElementById('scoreWhite').textContent=scores.white;
+  document.getElementById('btnUndo').disabled=(history.length===0||aiThinking||wsMode==='online');
+}
+
+function showOverlay(text,sub){
+  document.getElementById('overlayText').textContent=text;
+  document.getElementById('overlaySub').textContent=sub||'';
+  document.getElementById('overlay').classList.add('show');
+}
+function hideOverlay(){ document.getElementById('overlay').classList.remove('show'); }
+
+let toastTimer=null;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),1600);
+}
+function popScore(id){
+  const el=document.getElementById(id); el.classList.add('pop');
+  setTimeout(()=>el.classList.remove('pop'),400);
+}
+
+/* ============ 计时 ============ */
+function startTimer(){
+  stopTimer(); startTime=Date.now();
+  timerInterval=setInterval(updateTimerText,1000);
+}
+function stopTimer(){ if(timerInterval){clearInterval(timerInterval);timerInterval=null;} }
+function updateTimerText(){
+  const t=Math.floor((Date.now()-startTime)/1000);
+  const m=String(Math.floor(t/60)).padStart(2,'0');
+  const s=String(t%60).padStart(2,'0');
+  document.getElementById('timeInfo').textContent=`⏱ ${m}:${s}`;
+}
+
+/* ============ 胜利检测 ============ */
+function checkWin(r,c,color){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(const[dr,dc] of dirs){
+    const cells=[{r,c}];
+    let nr=r+dr,nc=c+dc;
+    while(nr>=0&&nr<N&&nc>=0&&nc<N&&boardVal(nr,nc)===color){cells.push({r:nr,c:nc});nr+=dr;nc+=dc;}
+    nr=r-dr;nc=c-dc;
+    while(nr>=0&&nr<N&&nc>=0&&nc<N&&boardVal(nr,nc)===color){cells.push({r:nr,c:nc});nr-=dr;nc-=dc;}
+    if(cells.length>=5) return cells;
+  }
+  return null;
+}
+
+/* ============ 落子 ============ */
+function place(r,c,color,remote){
+  setBoard(r,c,color);
+  history.push({r,c,color});
+  lastMove={r,c};
+  draw();
+  playClick();
+  const w=checkWin(r,c,color);
+  if(w){
+    winCells=w; over=true; stopTimer(); draw();
+    if(color===1){scores.black++;popScore('scoreBlack');}
+    else{scores.white++;popScore('scoreWhite');}
+    const txt=color===1?'🎉 黑棋获胜':'🎉 白棋获胜';
+    updateUI(); renderHistory();
+    showOverlay(txt,'点击继续');
+    playWin();
+    return;
+  }
+  if(history.length>=N*N){
+    over=true;stopTimer();updateUI();renderHistory();showOverlay('🤝 平局');return;
+  }
+  current=current===1?2:1;
+  updateUI(); renderHistory();
+
+  // 人机 AI 回合
+  if(!over && mode==='ai' && current===2){
+    aiThinking=true; updateUI();
+    setTimeout(aiMove,280);
+  }
+}
+
+/* ============ 输入处理 ============ */
+function cellFromEvent(e){
+  const rect=canvas.getBoundingClientRect();
+  const cx=e.clientX!==undefined?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:0);
+  const cy=e.clientY!==undefined?e.clientY:(e.touches&&e.touches[0]?e.touches[0].clientY:0);
+  const scale=W/rect.width;
+  const c=Math.round((cx-rect.left)*scale/CELL-PAD/CELL);
+  const r=Math.round((cy-rect.top)*scale/CELL-PAD/CELL);
+  if(r<0||r>=N||c<0||c>=N) return null;
+  return {r,c};
+}
+
+function tryPlace(e){
+  if(over||aiThinking) return;
+  if(mode==='ai' && current===2) return;
+  if(wsMode==='online' && current!==wsColor) return;
+  const cell=cellFromEvent(e);
+  if(!cell) return;
+  if(boardVal(cell.r,cell.c)!==0) return;
+
+  if(wsMode==='online'){
+    sendWS({type:'move',payload:{r:cell.r,c:cell.c}});
+    return;
+  }
+  place(cell.r,cell.c,current);
+}
+canvas.addEventListener('click',tryPlace);
+canvas.addEventListener('touchstart',e=>{e.preventDefault();tryPlace(e);},{passive:false});
+canvas.addEventListener('mousemove',e=>{
+  if(over||aiThinking) return;
+  const cell=cellFromEvent(e);
+  if(cell && boardVal(cell.r,cell.c)===0){
+    if(!hoverCell||hoverCell.r!==cell.r||hoverCell.c!==cell.c){hoverCell=cell;draw();}
+  }else if(hoverCell){hoverCell=null;draw();}
+});
+canvas.addEventListener('mouseleave',()=>{if(hoverCell){hoverCell=null;draw();}});
+
+/* ============ AI 引擎 ============ */
+function aiMove(){
+  if(over){aiThinking=false;updateUI();return;}
+  const best=chooseAIMove();
+  aiThinking=false;
+  if(best) place(best.r,best.c,2);
+  else updateUI();
+}
+
+function getCandidates(){
+  const set=new Set(); let any=false;
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(boardVal(r,c)){
+    any=true;
+    for(let dr=-2;dr<=2;dr++) for(let dc=-2;dc<=2;dc++){
+      const nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<N&&nc>=0&&nc<N&&boardVal(nr,nc)===0) set.add(nr*N+nc);
+    }
+  }
+  if(!any) return [{r:7,c:7}];
+  return [...set].map(v=>({r:Math.floor(v/N),c:v%N}));
+}
+
+function centerBias(r,c){ return -(Math.abs(r-7)+Math.abs(c-7))*8; }
+
+/* 棋型识别: 9 格棋串评分 */
+function scoreDir(r,c,color,dr,dc){
+  let line='';
+  for(let d=-4;d<=4;d++){
+    const nr=r+dr*d,nc=c+dc*d;
+    if(nr<0||nr>=N||nc<0||nc>=N){line+='x';continue;}
+    const v=boardVal(nr,nc);
+    if(d===0) line+='1';
+    else if(v===0) line+='0';
+    else if(v===color) line+='1';
+    else line+='2';
+  }
+  return scorePattern(line);
+}
+
+function scorePattern(line){
+  if(line.indexOf('11111')!==-1) return WIN;
+  if(/011110/.test(line)) return OPEN_FOUR;
+  if(/11110|01111|11011|10111|11101/.test(line)) return FOUR;
+  if(/011100|001110|011010|010110|10101/.test(line)) return OPEN_THREE;
+  if(/11100|00111|11010|01011|10110|01101|11001|10011/.test(line)) return THREE;
+  if(/0110|01010/.test(line)) return OPEN_TWO;
+  if(/1100|0011|1010|0101|1001/.test(line)) return TWO;
+  return ONE;
+}
+
+function evalPoint(r,c,color){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  let total=0;
+  for(const[dr,dc] of dirs){
+    const s=scoreDir(r,c,color,dr,dc);
+    if(s>=WIN) return WIN;
+    total+=s;
+  }
+  return total;
+}
+
+function chooseAIMove(){
+  const ai=2,opp=1;
+  const cands=getCandidates();
+  if(cands.length===1) return cands[0];
+
+  /* 新手：随机 + 微弱评估 */
+  if(difficulty==='noob'){
+    let best=null,bestS=-1e9;
+    for(const{r,c} of cands){
+      const atk=evalPoint(r,c,ai),def=evalPoint(r,c,opp);
+      const s=atk*0.2+def*0.1+Math.random()*15000+centerBias(r,c);
+      if(s>bestS){bestS=s;best={r,c};}
+    }
+    return best;
+  }
+
+  /* 简单：攻击权重高，偶有失误 */
+  if(difficulty==='easy'){
+    let best=null,bestS=-1e9;
+    for(const{r,c} of cands){
+      const atk=evalPoint(r,c,ai),def=evalPoint(r,c,opp);
+      const s=atk*0.6+def*0.3+Math.random()*5000+centerBias(r,c);
+      if(s>bestS){bestS=s;best={r,c};}
+    }
+    return best;
+  }
+
+  /* 中等：攻防均衡 */
+  if(difficulty==='mid'){
+    let best=null,bestS=-1e9;
+    for(const{r,c} of cands){
+      const atk=evalPoint(r,c,ai),def=evalPoint(r,c,opp);
+      const s=atk+def+centerBias(r,c);
+      if(s>bestS){bestS=s;best={r,c};}
+    }
+    return best;
+  }
+
+  /* 困难：双层搜索 + 攻防预判 */
+  const scored=cands.map(({r,c})=>{
+    const atk=evalPoint(r,c,ai),def=evalPoint(r,c,opp);
+    return {r,c,atk,def,score:atk*1.1+def};
+  });
+  scored.sort((a,b)=>b.score-a.score);
+  const top=scored.slice(0,14);
+
+  let best=null,bestAdj=-1e9;
+  for(const m of top){
+    setBoard(m.r,m.c,ai);
+    let oppBest=0;
+    for(const{r,c} of getCandidates()){
+      const s=evalPoint(r,c,opp);
+      if(s>oppBest) oppBest=s;
+    }
+    setBoard(m.r,m.c,0);
+
+    let adj=m.score-oppBest*0.9;
+    if(m.atk>=WIN) adj+=5000000;
+    else if(m.def>=WIN) adj+=4000000;
+    if(oppBest>=WIN) adj-=3000000;
+    else if(oppBest>=OPEN_FOUR) adj-=300000;
+    if(adj>bestAdj){bestAdj=adj;best=m;}
+  }
+  return best;
+}
+
+/* ============ 悔棋 ============ */
+function undo(){
+  if(history.length===0||aiThinking||wsMode==='online') return;
+  if(over&&winCells.length){
+    const w=boardVal(winCells[0].r,winCells[0].c);
+    if(w===1) scores.black=Math.max(0,scores.black-1);
+    else scores.white=Math.max(0,scores.white-1);
+  }
+  if(mode==='ai'){
+    const last=history.pop(); setBoard(last.r,last.c,0);
+    if(last.color===2&&history.length>=1){
+      const p=history.pop(); setBoard(p.r,p.c,0); current=1;
+    }else{current=last.color;}
+  }else{
+    const last=history.pop(); setBoard(last.r,last.c,0); current=last.color;
+  }
+  if(history.length){lastMove={r:history[history.length-1].r,c:history[history.length-1].c};}
+  else{lastMove=null;current=1;}
+  over=false;winCells=[];hideOverlay();startTimer();draw();updateUI();renderHistory();
+}
+
+function undoTo(i){
+  if(aiThinking||wsMode==='online') return;
+  if(i<0||i>=history.length) return;
+  history=history.slice(0,i+1);
+  resetBoard();
+  for(const m of history) setBoard(m.r,m.c,m.color);
+  if(history.length){lastMove={r:history[history.length-1].r,c:history[history.length-1].c};current=history[history.length-1].color===1?2:1;}
+  else{lastMove=null;current=1;}
+  over=false;winCells=[];hideOverlay();startTimer();draw();updateUI();renderHistory();
+}
+
+function coordName(r,c){ return LETTERS[c]+(r+1); }
+
+function renderHistory(){
+  const el=document.getElementById('moveList'); el.innerHTML='';
+  if(history.length===0){el.innerHTML='<div class="move-list-empty">暂无着法</div>';return;}
+  history.forEach((m,i)=>{
+    const d=document.createElement('div'); d.className='move-item';
+    d.textContent=`${i+1}. ${m.color===1?'●':'○'} ${coordName(m.r,m.c)}`;
+    d.addEventListener('click',()=>undoTo(i));
+    el.appendChild(d);
+  });
+  el.scrollTop=el.scrollHeight;
+}
+
+/* ============ 音效 ============ */
+let audioCtx=null;
+function ensureAudio(){
+  if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}
+  if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+}
+function playClick(){
+  ensureAudio(); if(!audioCtx)return;
+  const t=audioCtx.currentTime;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(680,t); o.frequency.exponentialRampToValueAtTime(420,t+0.08);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.25,t+0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.13);
+  o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+0.14);
+}
+function playWin(){
+  ensureAudio(); if(!audioCtx)return;
+  [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+    const t=audioCtx.currentTime+i*0.12;
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='triangle'; o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.3,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+0.32);
+  });
+}
+
+/* ============ WebSocket 联机 ============ */
+let wsConnectTimer = null;
+
+// 联机状态显示栏
+function setOnlineStatus(txt, cls) {
+  const el = document.getElementById('onlineStatus');
+  if (!el) return;
+  el.textContent = txt;
+  el.className = 'online-status-line' + (cls ? ' ' + cls : '');
+}
+
+// 游戏内顶部"联机对战"面板的状态文字
+function setConnStatus(txt) {
+  const el = document.getElementById('connStatus');
+  if (el) el.textContent = txt;
+}
+
+function connectWS(addr, port, onOpen, onClose, onError) {
+  if (ws && ws.readyState === 1) {
+    ws.close();
+  }
+  const url = `ws://${addr}:${port}`;
+  ws = new WebSocket(url);
+  wsMode = 'connecting';
+  setOnlineStatus(`⏳ 正在连接 ${addr}:${port} ...`);
+
+  // 连接超时检测（5 秒）
+  wsConnectTimer = setTimeout(() => {
+    if (ws.readyState === 0) {
+      ws.close();
+      ws = null;
+      wsMode = 'offline';
+      if (onError) onError('连接超时，请检查服务器是否启动');
+    }
+  }, 5000);
+
+  ws.onopen = () => {
+    if (wsConnectTimer) { clearTimeout(wsConnectTimer); wsConnectTimer = null; }
+    setOnlineStatus('✅ 已连接服务器（请创建或加入房间）', 'ok');
+    if (onOpen) onOpen();
+  };
+  ws.onclose = () => {
+    if (wsConnectTimer) { clearTimeout(wsConnectTimer); wsConnectTimer = null; }
+    setOnlineStatus('❌ 连接已断开', 'err');
+    ws = null;
+    wsMode = 'offline';
+    if (onClose) onClose();
+  };
+  ws.onerror = (err) => {
+    if (wsConnectTimer) { clearTimeout(wsConnectTimer); wsConnectTimer = null; }
+    setOnlineStatus('❌ 连接失败：服务器未启动或地址/端口有误', 'err');
+    if (onError) onError('连接失败：服务器未启动或地址/端口有误');
+  };
+  ws.onmessage = (ev) => {
+    try { handleWS(JSON.parse(ev.data)); } catch (e) { console.error(e); }
+  };
+}
+
+function sendWS(msg) {
+  if (ws && ws.readyState === 1) {
+    try { ws.send(JSON.stringify(msg)); } catch (e) { console.error(e); }
+  }
+}
+
+function handleWS(msg) {
+  const { type, payload } = msg;
+
+  if (type === 'room_created') {
+    wsMode = 'online';
+    wsRoomCode = payload.code;
+    wsColor = payload.color;
+    console.log('[online] 房间创建成功:', wsRoomCode, '颜色:', wsColor);
+    toast(`房间已创建: ${wsRoomCode}`);
+    setOnlineStatus(`🏠 已创建房间 ${wsRoomCode}（主机，黑棋先手）`, 'ok');
+    setConnStatus('等待对手加入…');
+    // 在大厅也显示房间号，方便告诉对方
+    document.getElementById('roomCode').textContent = wsRoomCode;
+    document.getElementById('roomDisplay').style.display = '';
+    // 立即进入游戏
+    startOnlineGame();
+    enterGame();
+    return;
+  }
+
+  if (type === 'joined') {
+    wsMode = 'online';
+    wsRoomCode = payload.code;
+    wsColor = payload.color;
+    console.log('[online] 加入房间成功:', wsRoomCode, '颜色:', wsColor);
+    toast(`已加入房间 ${wsRoomCode}`);
+    setOnlineStatus(`✅ 已加入房间 ${wsRoomCode}（白棋后手）`, 'ok');
+    setConnStatus('对局中');
+    document.getElementById('roomDisplay').style.display = 'none';
+    startOnlineGame();
+    enterGame();
+    return;
+  }
+
+  if (type === 'opponent_ready') {
+    wsOppColor = payload.color;
+    toast('对手已就绪，游戏开始！');
+    setConnStatus('对手已就绪');
+    startOnlineGame();
+    return;
+  }
+
+  if (type === 'error') {
+    toast('服务器返回错误: ' + payload);
+    setOnlineStatus('❌ ' + payload, 'err');
+    // 加入失败: 恢复按钮并重新弹出输入框, 方便重试
+    wsConnecting = false;
+    setConnectButtons(false);
+    if (selectedMode === 'online') {
+      document.getElementById('joinCodeInput').style.display = '';
+      document.getElementById('joinCode').focus();
+    }
+    return;
+  }
+  if (type === 'opponent_left') {
+    toast('对手已离开，房间已解散');
+    setOnlineStatus('❌ 对手已离开，房间已解散', 'err');
+    leaveOnlineRoom(); // 断开连接并返回大厅
+    return;
+  }
+  if (type === 'reset') {
+    // 对方点了新局/再来一局: 同步重置棋盘
+    resetBoard(); startTimer(); draw(); updateUI(); renderHistory(); hideOverlay();
+    toast('新的一局开始');
+    return;
+  }
+  if (type === 'reset_scores') {
+    scores = { black: 0, white: 0 };
+    updateUI(); toast('比分已重置');
+    return;
+  }
+  if (type === 'pong') return;
+
+  if (type === 'move') {
+    const { r, c, color, winCells: wc, winner } = payload;
+    setBoard(r, c, color);
+    history.push({ r, c, color });
+    lastMove = { r, c };
+    playClick(); // 对手落子也有音效反馈
+    if (winner !== undefined) {
+      if (wc) {
+        winCells = wc; over = true; stopTimer();
+        if (color === 1) { scores.black++; popScore('scoreBlack'); }
+        else { scores.white++; popScore('scoreWhite'); }
+      } else {
+        over = true; stopTimer();
+      }
+      updateUI(); renderHistory();
+      const txt = winner === 1 ? '🎉 黑棋获胜' : winner === 2 ? '🎉 白棋获胜' : '🤝 平局';
+      showOverlay(txt, '点击继续');
+      if (winner === wsColor) playWin();
+    } else {
+      current = current === 1 ? 2 : 1;
+      updateUI(); renderHistory();
+    }
+    draw();
+    return;
+  }
+}
+
+function startOnlineGame() {
+  hideOverlay();
+  board = new Array(N * N).fill(0);
+  current = 1; over = false; history = []; lastMove = null; winCells = [];
+  mode = 'online'; // 关键: 进入联机模式, 否则 mode 仍是 'ai' 会拦截白棋落子
+  wsOppColor = wsColor === 1 ? 2 : 1;
+  startTimer(); draw(); updateUI(); renderHistory();
+  document.getElementById('onlineStatusPanel').style.display = '';
+  document.getElementById('roomCode2').textContent = wsRoomCode;
+}
+
+/* ============ 大厅逻辑 ============ */
+let selectedMode = 'ai', selectedDiff = 'mid';
+let wsConnecting = false;
+
+function getServerInfo() {
+  const addr = document.getElementById('serverAddr').value.trim();
+  const port = document.getElementById('serverPort').value.trim() || '8888';
+  return { addr, port };
+}
+
+function setConnectButtons(disabled) {
+  document.getElementById('btnCreate').disabled = disabled;
+  document.getElementById('btnJoin').disabled = disabled;
+  if (disabled) {
+    document.getElementById('btnCreate').style.opacity = '0.5';
+    document.getElementById('btnJoin').style.opacity = '0.5';
+  } else {
+    document.getElementById('btnCreate').style.opacity = '1';
+    document.getElementById('btnJoin').style.opacity = '1';
+  }
+}
+
+document.querySelectorAll('#modeCards .mode-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('#modeCards .mode-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    selectedMode = card.dataset.mode;
+    document.getElementById('diffArea').style.display = selectedMode === 'ai' ? '' : 'none';
+    document.getElementById('onlineArea').classList.toggle('show', selectedMode === 'online');
+  });
+});
+
+document.querySelectorAll('#diffRow .diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#diffRow .diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDiff = btn.dataset.diff;
+  });
+});
+
+// ===== 创建房间 =====
+document.getElementById('btnCreate').addEventListener('click', () => {
+  if (wsConnecting) { toast('正在连接中，请稍候...'); return; }
+  const { addr, port } = getServerInfo();
+  if (!addr) {
+    toast('请检查服务器地址（本机可用 127.0.0.1）');
+    return;
+  }
+  wsConnecting = true;
+  setConnectButtons(true);
+  toast('正在连接服务器...');
+
+  connectWS(
+    addr, port,
+    () => {
+      // 连接成功，发送创建房间
+      toast('服务器已连接，正在创建房间...');
+      console.log('[online] 发送创建房间请求');
+      sendWS({ type: 'create' });
+      // 5 秒没收到 room_created 则认为失败
+      setTimeout(() => {
+        if (wsMode !== 'online') {
+          wsConnecting = false;
+          setConnectButtons(false);
+          toast('房间创建超时，请重试');
+        }
+      }, 4000);
+    },
+    () => {
+      wsConnecting = false;
+      setConnectButtons(false);
+      toast('与服务器的连接已断开');
+    },
+    (msg) => {
+      wsConnecting = false;
+      setConnectButtons(false);
+      toast(msg);
+    }
+  );
+});
+
+// ===== 加入房间 =====
+document.getElementById('btnJoin').addEventListener('click', () => {
+  if (wsConnecting) { toast('正在连接中，请稍候...'); return; }
+  const { addr, port } = getServerInfo();
+  if (!addr) {
+    toast('请输入服务器地址（对手机器的局域网 IP）');
+    return;
+  }
+  wsConnecting = true;
+  setConnectButtons(true);
+  toast('正在连接服务器...');
+
+  connectWS(
+    addr, port,
+    () => {
+      // 连接成功，询问房间代码
+      toast('已连接服务器，请输入房间代码');
+      document.getElementById('joinCodeInput').style.display = '';
+      document.getElementById('joinCode').focus();
+    },
+    () => {
+      wsConnecting = false;
+      setConnectButtons(false);
+      toast('与服务器的连接已断开');
+      document.getElementById('joinCodeInput').style.display = 'none';
+    },
+    (msg) => {
+      wsConnecting = false;
+      setConnectButtons(false);
+      toast(msg);
+      document.getElementById('joinCodeInput').style.display = 'none';
+    }
+  );
+});
+
+// ===== 确认加入房间 (输入框回车 + 「加入」按钮 共用) =====
+function tryJoinRoom() {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (!code) { toast('请输入 4 位房间代码'); return; }
+  console.log('[online] 发送加入房间请求:', code);
+  sendWS({ type: 'join', payload: { code } });
+  document.getElementById('joinCodeInput').style.display = 'none';
+  // 超时检测: 4 秒没收到 joined 则提示
+  setTimeout(() => {
+    if (wsMode !== 'online') {
+      wsConnecting = false;
+      setConnectButtons(false);
+      document.getElementById('joinCodeInput').style.display = '';
+      toast('加入房间失败，请检查房间代码后重试');
+    }
+  }, 4000);
+}
+
+document.getElementById('joinCode').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') tryJoinRoom();
+});
+document.getElementById('btnConfirmJoin').addEventListener('click', tryJoinRoom);
+
+// ===== 开始对局按钮 =====
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (selectedMode === 'online') {
+    if (wsMode === 'connecting') {
+      // 已连上服务器但还没进房间: 弹出输入框引导加入
+      toast('已连接服务器！请输入房间代码并点「加入」');
+      document.getElementById('joinCodeInput').style.display = '';
+      document.getElementById('joinCode').focus();
+      return;
+    }
+    if (wsMode !== 'online' || !wsRoomCode) {
+      toast('请先点「创建房间」（主机）或「加入房间」');
+      return;
+    }
+    startOnlineGame();
+    enterGame();
+    return;
+  }
+  difficulty = selectedDiff;
+  mode = selectedMode;
+  enterGame();
+});
+
+function enterGame() {
+  document.getElementById('lobby').style.display = 'none';
+  const game = document.getElementById('game');
+  game.classList.add('show');
+  document.getElementById('onlineStatusPanel').style.display = wsMode === 'online' ? '' : 'none';
+  resetBoard(); startTimer(); draw(); updateUI(); renderHistory(); hideOverlay();
+  scores = { black: 0, white: 0 };
+}
+
+// 退出联机并返回大厅 (清理连接与状态, 恢复按钮)
+function leaveOnlineRoom() {
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  wsMode = 'offline';
+  wsRoomCode = ''; wsColor = 0; wsOppColor = 0;
+  wsConnecting = false;
+  setConnectButtons(false);
+  document.getElementById('roomDisplay').style.display = 'none';
+  document.getElementById('joinCodeInput').style.display = 'none';
+  document.getElementById('game').classList.remove('show');
+  document.getElementById('lobby').style.display = '';
+  stopTimer(); hideOverlay();
+  setOnlineStatus('🔌 未连接');
+}
+
+document.getElementById('btnBack').addEventListener('click', leaveOnlineRoom);
+
+// 新局/再来一局: 联机时发给服务器同步双方, 单机本地重置
+function requestNewGame() {
+  if (wsMode === 'online') {
+    sendWS({ type: 'reset' });
+    return;
+  }
+  resetBoard(); startTimer(); draw(); updateUI(); renderHistory(); hideOverlay();
+}
+
+document.getElementById('btnNew').addEventListener('click', requestNewGame);
+document.getElementById('btnUndo').addEventListener('click',undo);
+document.getElementById('btnResetScore').addEventListener('click',()=>{
+  if (wsMode === 'online') {
+    sendWS({ type: 'reset_scores' }); // 联机时同步双方比分
+  } else {
+    scores={black:0,white:0};updateUI();toast('比分已重置');
+  }
+});
+document.getElementById('overlay').addEventListener('click',()=>{
+  if(over) requestNewGame();
+});
+document.getElementById('overlayBtn').addEventListener('click',()=>{
+  if(over) requestNewGame();
+});
+
+/* ============ 启动 ============ */
+resetBoard(); draw();
+</script>
+</body>
+</html>
